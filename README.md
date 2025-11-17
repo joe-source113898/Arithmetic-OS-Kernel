@@ -5,6 +5,11 @@ Overview
 --------
 This project is a freestanding x86 kernel built from scratch. It boots via GRUB, sets up protected mode, and provides a minimal multitasking environment featuring a VGA text console, interrupt/IRQ handling, a PIT-driven scheduler, and a PS/2 keyboard driver. A simple arithmetic shell allows you to type expressions like `12 + 5` or `10 - 3` and see the result directly on screen.
 
+Memory Subsystem
+----------------
+- The kernel parses the Multiboot memory map during boot to build a rudimentary physical page allocator. Page-sized blocks can now be requested and freed by other subsystems instead of relying on ad-hoc static buffers.
+- Paging is enabled early in `kernel_main`. A page directory and enough page tables to identity map the first 64 MB of RAM (or up to the top of the loaded kernel) are built dynamically before CR0.PG is set. This establishes the groundwork for higher-level virtual memory features and process isolation in later phases.
+
 Prerequisites
 -------------
 - Cross compiler targeting `i686-elf` (typical tool names: `i686-elf-gcc`, `i686-elf-ld`, `i686-elf-objcopy`).

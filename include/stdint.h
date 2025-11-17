@@ -18,4 +18,25 @@ typedef int ssize_t;
 typedef int32_t intptr_t;
 typedef uint32_t uintptr_t;
 
+#define INT8_MAX 0x7f
+#define INT8_MIN (-INT8_MAX - 1)
+#define UINT8_MAX 0xffU
+
+#define INT16_MAX 0x7fff
+#define INT16_MIN (-INT16_MAX - 1)
+#define UINT16_MAX 0xffffU
+
+#define INT32_MAX 0x7fffffff
+#define INT32_MIN (-INT32_MAX - 1)
+#define UINT32_MAX 0xffffffffU
+
+#define INT64_MAX 0x7fffffffffffffffLL
+#define INT64_MIN (-INT64_MAX - 1LL)
+#define UINT64_MAX 0xffffffffffffffffULL
+
+#define INTPTR_MAX INT32_MAX
+#define INTPTR_MIN INT32_MIN
+#define UINTPTR_MAX UINT32_MAX
+
+
 #endif /* __ASSEMBLER__ */
