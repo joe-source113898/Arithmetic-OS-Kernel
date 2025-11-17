@@ -1,0 +1,72 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 792 612] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 1206 >>
+stream
+BT
+/F1 14 Tf
+16 TL
+40 540 Td
+(Guia de Ejecucion - Arithmetic OS \(Formato Horizontal\)) Tj
+T*
+() Tj
+T*
+(Guia de trabajo y criterios de entrega para cada semana.) Tj
+T*
+() Tj
+T*
+(Estructura de carpetas: cada semana contiene README.md, notes/ y artifacts/. Registrar decisiones de diseno en) Tj
+T*
+(notes/ y conservar binarios o logs en artifacts/.) Tj
+T*
+() Tj
+T*
+(Checklist recurrente: - Codigo compila con el toolchain cruzado. - Logs o capturas de pruebas en QEMU. -) Tj
+T*
+(README principal actualizado con avances.) Tj
+T*
+() Tj
+T*
+(Flujo sugerido: 1\) Planificar objetivos al inicio de la semana usando el README correspondiente. 2\) Trabajar) Tj
+T*
+(en ramas separadas y hacer commit al cierre de cada hito. 3\) Documentar problemas encontrados y soluciones en) Tj
+T*
+(notes/.) Tj
+T*
+() Tj
+T*
+(Generacion de ISO y pruebas fisicas: - make CROSS_PREFIX=i686-elf- - make CROSS_PREFIX=i686-elf- ... iso - dd) Tj
+T*
+(de la ISO a una USB y pruebas en HP Mini con soporte PS/2.) Tj
+T*
+() Tj
+T*
+(Siguientes pasos tras completar el plan: - Administrador de memoria fisica y paginacion. - Sincronizacion) Tj
+T*
+(avanzada \(mutex, semaforos\). - Drivers adicionales \(teclado USB, almacenamiento, ACPI\).) Tj
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000001498 00000 n 
+trailer << /Size 6 /Root 1 0 R >>
+startxref
+1568
+%%EOF

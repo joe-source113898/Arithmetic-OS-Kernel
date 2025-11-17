@@ -1,0 +1,4 @@
+Casos de prueba sugeridos:
+1) 12 + 5 -> 17
+2) -3 - -7 -> 4
+3) entrada invalida -> mensaje de error

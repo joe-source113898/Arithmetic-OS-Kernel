@@ -1,0 +1,1 @@
+Guarda aquí las salidas relevantes de instalación y las ejecuciones de toolchain-check.sh.

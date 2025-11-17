@@ -1,0 +1,139 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 2459 >>
+stream
+BT
+/F1 14 Tf
+1 0 0 1 50 770 Tm
+(Plan Semanal - Arithmetic OS) Tj
+0 -16 Td
+() Tj
+0 -16 Td
+(Plan semanal para desarrollar un kernel x86 multitarea desde cero.) Tj
+0 -16 Td
+() Tj
+0 -16 Td
+(Semana 01 - Fundamentos:) Tj
+0 -16 Td
+(- Estudio de arquitectura \(modos, interrupciones, memoria\).) Tj
+0 -16 Td
+(- Instalacion del toolchain cruzado y emuladores.) Tj
+0 -16 Td
+(- Entregables: script de verificacion, notas de estudio, reporte del entorno.) Tj
+0 -16 Td
+() Tj
+0 -16 Td
+(Semana 02 - Bootloader minimo:) Tj
+0 -16 Td
+(- Bootloader en ASM que transiciona a modo protegido.) Tj
+0 -16 Td
+(- Linker script y arbol inicial del proyecto.) Tj
+0 -16 Td
+(- Entregables: binario de arranque, Makefile base, documentacion.) Tj
+0 -16 Td
+() Tj
+0 -16 Td
+(Semana 03 - Multiboot y consola:) Tj
+0 -16 Td
+(- Cabecera Multiboot y GRUB.) Tj
+0 -16 Td
+(- Consola VGA con printf minimo.) Tj
+0 -16 Td
+(- Entregables: ISO de prueba y guia de ejecucion.) Tj
+0 -16 Td
+() Tj
+0 -16 Td
+(Semana 04 - GDT/IDT/ISR:) Tj
+0 -16 Td
+(- Configuracion de GDT e IDT.) Tj
+0 -16 Td
+(- Handlers para excepciones con mensajes.) Tj
+0 -16 Td
+(- Entregables: demo con faults controlados.) Tj
+0 -16 Td
+() Tj
+0 -16 Td
+(Semana 05 - PIC/PIT:) Tj
+0 -16 Td
+(- Remapeo del PIC y PIT a 100 Hz.) Tj
+0 -16 Td
+(- Contador de ticks y manejo de IRQs.) Tj
+0 -16 Td
+(- Entregables: demo que muestra temporizador.) Tj
+0 -16 Td
+() Tj
+0 -16 Td
+(Semana 06 - Scheduler:) Tj
+0 -16 Td
+(- Estructura de hilos y round-robin.) Tj
+0 -16 Td
+(- Cambio de contexto impulsado por PIT.) Tj
+0 -16 Td
+(- Entregables: hilos de ejemplo alternando mensajes.) Tj
+0 -16 Td
+() Tj
+0 -16 Td
+(Semana 07 - Teclado y utilidades:) Tj
+0 -16 Td
+(- Driver PS/2 con buffer y eco.) Tj
+0 -16 Td
+(- Librerias string/stdarg.) Tj
+0 -16 Td
+(- Entregables: registro de pruebas de entrada.) Tj
+0 -16 Td
+() Tj
+0 -16 Td
+(Semana 08 - Shell aritmetica:) Tj
+0 -16 Td
+(- Parser de expresiones y REPL.) Tj
+0 -16 Td
+(- Manejo de errores y edicion de linea.) Tj
+0 -16 Td
+(- Entregables: casos de prueba documentados.) Tj
+0 -16 Td
+() Tj
+0 -16 Td
+(Semana 09 - Pruebas y empaquetado:) Tj
+0 -16 Td
+(- Automatizacion con scripts QEMU.) Tj
+0 -16 Td
+(- README completo y generacion de ISO.) Tj
+0 -16 Td
+(- Entregables: make test y pipeline documentado.) Tj
+0 -16 Td
+() Tj
+0 -16 Td
+(Semana 10 - Hardware y roadmap:) Tj
+0 -16 Td
+(- Proceso USB para HP Mini.) Tj
+0 -16 Td
+(- Checklist de BIOS y pruebas fisicas.) Tj
+0 -16 Td
+(- Entregables: informe de pruebas y roadmap futuro.) Tj
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000002752 00000 n 
+trailer << /Size 6 /Root 1 0 R >>
+startxref
+2822
+%%EOF

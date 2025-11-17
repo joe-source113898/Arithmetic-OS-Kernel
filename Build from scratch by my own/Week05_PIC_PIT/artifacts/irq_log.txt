@@ -1,0 +1,1 @@
+Registra salidas de prueba y cualquier IRQ espuria capturada.
