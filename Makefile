@@ -41,10 +41,10 @@ iso: $(BUILD)/kernel.bin
 	cp grub.cfg $(BUILD)/iso/boot/grub/grub.cfg
 	$(GRUB_MKRESCUE) -o $(BUILD)/kernel.iso $(BUILD)/iso
 
-run: $(BUILD)/kernel.bin
+run: $(BUILD)/kernel.elf
 	$(QEMU) -kernel $<
 
-debug: $(BUILD)/kernel.bin
+debug: $(BUILD)/kernel.elf
 	$(QEMU) -s -S -kernel $<
 
 clean:

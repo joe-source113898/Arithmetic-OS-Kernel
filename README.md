@@ -3,12 +3,13 @@ Arithmetic OS Kernel
 
 Overview
 --------
-This project is a freestanding x86 kernel built from scratch. It boots via GRUB, sets up protected mode, and provides a minimal multitasking environment featuring a VGA text console, interrupt/IRQ handling, a PIT-driven scheduler, and a PS/2 keyboard driver. A simple arithmetic shell allows you to type expressions like `12 + 5` or `10 - 3` and see the result directly on screen.
+This project is a freestanding x86 kernel built from scratch. It boots via GRUB, sets up protected mode, and provides a minimal multitasking environment featuring a VGA text console, interrupt/IRQ handling, a PIT-driven scheduler, and a PS/2 keyboard driver. A simple arithmetic shell now understands addition, subtraction, multiplication, and division (e.g., `12 + 5`, `6 * 7`, `50 / 5`) and shows the result directly on screen.
 
 Memory Subsystem
 ----------------
 - The kernel parses the Multiboot memory map during boot to build a rudimentary physical page allocator. Page-sized blocks can now be requested and freed by other subsystems instead of relying on ad-hoc static buffers.
 - Paging is enabled early in `kernel_main`. A page directory and enough page tables to identity map the first 64 MB of RAM (or up to the top of the loaded kernel) are built dynamically before CR0.PG is set. This establishes the groundwork for higher-level virtual memory features and process isolation in later phases.
+- A kernel heap (`kmalloc`, `kfree`, `kcalloc`) grows on-demand from the physical allocator and maps itself into a guarded virtual window above 0xC0000000. This enables drivers and future subsystems to request dynamic buffers instead of preallocating static arrays.
 
 Prerequisites
 -------------
@@ -32,8 +33,8 @@ make CROSS_PREFIX=x86_64-elf-
 Using the Arithmetic Shell
 --------------------------
 1. Boot the kernel in QEMU (`make run`).
-2. Wait for the prompt `Shell aritmetica lista...` and type an expression such as `15 + 27` followed by Enter.
-3. The shell echoes the result (e.g., `= 42`). Backspace editing is supported; invalid inputs produce a short help message.
+2. Wait for the prompt `Shell aritmetica lista...` and type an expression such as `15 + 27`, `6 * 7`, or `50 / 5` followed by Enter.
+3. The shell echoes the result (e.g., `= 42`). Backspace editing is supported; invalid inputs (or division by cero) produce a short help message.
 
 Testing on Real Hardware
 ------------------------

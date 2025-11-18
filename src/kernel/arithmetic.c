@@ -56,7 +56,7 @@ static int parse_expression(const char *line, size_t length, int32_t *lhs, int32
     }
 
     char operator = line[index];
-    if (operator != '+' && operator != '-') {
+    if (operator != '+' && operator != '-' && operator != '*' && operator != '/') {
         return -1;
     }
     index++;
@@ -85,7 +85,7 @@ static void arithmetic_shell_thread(void *arg)
 {
     (void)arg;
 
-    console_printf("Shell aritmetica lista. Escribe expresiones como '12 + 5'.\n");
+    console_printf("Shell aritmetica lista. Escribe expresiones como '12 + 5' o '6 * 7'.\n");
 
     char line[LINE_BUFFER_SIZE];
 
@@ -134,12 +134,35 @@ static void arithmetic_shell_thread(void *arg)
         int32_t rhs = 0;
         char op = 0;
 
-        if (parse_expression(line, length, &lhs, &rhs, &op) == 0) {
-            int32_t result = (op == '+') ? (lhs + rhs) : (lhs - rhs);
-            console_printf("= %d\n", result);
-        } else {
-            console_printf("Entrada invalida. Usa 'numero +/- numero'.\n");
+        if (parse_expression(line, length, &lhs, &rhs, &op) != 0) {
+            console_printf("Entrada invalida. Usa 'numero +/-/*// numero'.\n");
+            continue;
         }
+
+        int32_t result = 0;
+        switch (op) {
+        case '+':
+            result = lhs + rhs;
+            break;
+        case '-':
+            result = lhs - rhs;
+            break;
+        case '*':
+            result = lhs * rhs;
+            break;
+        case '/':
+            if (rhs == 0) {
+                console_printf("Error: division entre cero.\n");
+                continue;
+            }
+            result = lhs / rhs;
+            break;
+        default:
+            console_printf("Operador desconocido.\n");
+            continue;
+        }
+
+        console_printf("= %d\n", result);
     }
 }
 

@@ -5,10 +5,12 @@
 #include <stddef.h>
 #include <string.h>
 #include <stdint.h>
+#include <stdbool.h>
 
-#define PAGE_FLAG_PRESENT 0x001U
-#define PAGE_FLAG_RW      0x002U
 #define IDENTITY_MAP_LIMIT (64U * 1024U * 1024U)
+#define PAGE_DIRECTORY_ENTRIES 1024U
+#define PAGE_TABLE_ENTRIES 1024U
+#define PAGE_ADDRESS_MASK 0xFFFFF000U
 
 extern uint8_t kernel_end;
 
@@ -34,28 +36,70 @@ static void enable_paging(void)
 
 static void identity_map_region(uintptr_t limit)
 {
-    size_t total_pages = (limit + PAGE_SIZE - 1U) / PAGE_SIZE;
-    size_t tables_needed = (total_pages + 1023U) / 1024U;
-    uintptr_t phys = 0;
+    paging_map_range(0, 0, limit,
+                    PAGE_FLAG_PRESENT | PAGE_FLAG_RW);
+}
 
-    for (size_t table_index = 0; table_index < tables_needed; ++table_index) {
-        if (total_pages == 0) {
-            break;
-        }
-        uint32_t *page_table = (uint32_t *)pmm_alloc_page();
-        if (!page_table) {
-            kernel_panic("Out of memory when building page table", 0);
-        }
+static inline void invalidate_page(uintptr_t addr)
+{
+    __asm__ volatile("invlpg (%0)" :: "r"(addr) : "memory");
+}
 
-        memset(page_table, 0, PAGE_SIZE);
-        page_directory[table_index] =
-            (uint32_t)(uintptr_t)page_table | PAGE_FLAG_PRESENT | PAGE_FLAG_RW;
+static uint32_t *ensure_table(size_t directory_index, bool create)
+{
+    if (directory_index >= PAGE_DIRECTORY_ENTRIES) {
+        return NULL;
+    }
 
-        for (size_t entry = 0; entry < 1024U && total_pages > 0; ++entry) {
-            page_table[entry] = (uint32_t)phys | PAGE_FLAG_PRESENT | PAGE_FLAG_RW;
-            phys += PAGE_SIZE;
-            total_pages--;
-        }
+    uint32_t entry = page_directory[directory_index];
+    if ((entry & PAGE_FLAG_PRESENT) != 0U) {
+        return (uint32_t *)(uintptr_t)(entry & PAGE_ADDRESS_MASK);
+    }
+
+    if (!create) {
+        return NULL;
+    }
+
+    uint32_t *table = (uint32_t *)pmm_alloc_page();
+    if (!table) {
+        kernel_panic("Failed to allocate page table", (uint32_t)directory_index);
+    }
+    memset(table, 0, PAGE_SIZE);
+    page_directory[directory_index] =
+        (uint32_t)(uintptr_t)table | PAGE_FLAG_PRESENT | PAGE_FLAG_RW;
+    return table;
+}
+
+void paging_map_page(uintptr_t virtual_addr, uintptr_t physical_addr, uint32_t flags)
+{
+    size_t directory_index = (virtual_addr >> 22) & 0x3FFU;
+    size_t table_index = (virtual_addr >> 12) & 0x3FFU;
+
+    uint32_t *table = ensure_table(directory_index, true);
+    if (!table) {
+        kernel_panic("Unable to create page table", (uint32_t)directory_index);
+    }
+
+    table[table_index] = (uint32_t)(physical_addr & PAGE_ADDRESS_MASK) |
+                         (flags | PAGE_FLAG_PRESENT);
+    invalidate_page(virtual_addr);
+}
+
+void paging_map_range(uintptr_t virtual_addr, uintptr_t physical_addr,
+                      size_t length_bytes, uint32_t flags)
+{
+    if (length_bytes == 0U) {
+        return;
+    }
+
+    size_t pages = (length_bytes + PAGE_SIZE - 1U) / PAGE_SIZE;
+    uintptr_t virt = virtual_addr;
+    uintptr_t phys = physical_addr;
+
+    for (size_t i = 0; i < pages; ++i) {
+        paging_map_page(virt, phys, flags);
+        virt += PAGE_SIZE;
+        phys += PAGE_SIZE;
     }
 }
 
