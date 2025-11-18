@@ -9,7 +9,8 @@ Memory Subsystem
 ----------------
 - The kernel parses the Multiboot memory map during boot to build a rudimentary physical page allocator. Page-sized blocks can now be requested and freed by other subsystems instead of relying on ad-hoc static buffers.
 - Paging is enabled early in `kernel_main`. A page directory and enough page tables to identity map the first 64 MB of RAM (or up to the top of the loaded kernel) are built dynamically before CR0.PG is set. This establishes the groundwork for higher-level virtual memory features and process isolation in later phases.
-- A kernel heap (`kmalloc`, `kfree`, `kcalloc`) grows on-demand from the physical allocator and maps itself into a guarded virtual window above 0xC0000000. This enables drivers and future subsystems to request dynamic buffers instead of preallocating static arrays.
+- A virtual memory manager now tracks address spaces (page directories), can switch CR3 per tarea, and exposes APIs to map/unmap supervisor o usuario con los flags apropiados (incluyendo protección U/S). Esto es el primer paso hacia procesos aislados.
+- El heap del kernel usa un asignador buddy sobre una ventana virtual [0xC0000000, 0xC1000000). Soporta bloques grandes, coalescencia y alineación de 16 bytes, ideal para estructuras complejas de drivers o el futuro runtime de usuario.
 
 Prerequisites
 -------------

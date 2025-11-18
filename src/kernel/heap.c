@@ -3,197 +3,196 @@
 #include <arch/x86/paging.h>
 #include <kernel/panic.h>
 #include <kernel/console.h>
-#include <stdbool.h>
-#include <stddef.h>
-#include <stdint.h>
 #include <string.h>
+#include <stdbool.h>
+#include <stdint.h>
 
-#define KERNEL_HEAP_BASE  0xC0000000U
-#define KERNEL_HEAP_LIMIT 0xC1000000U
+#define HEAP_BASE_ADDRESS 0xC0000000U
+#define HEAP_SIZE_BYTES   (16U * 1024U * 1024U)
 #define HEAP_ALIGNMENT    16U
-#define HEAP_INITIAL_PAGES 16U
-#define HEAP_EXPAND_PAGES   8U
+#define MIN_BLOCK_SIZE    32U
+#define HEAP_MAGIC        0xC0DEF00DU
 
-typedef struct heap_block {
-    size_t size;
-    bool free;
-    struct heap_block *next;
-    struct heap_block *prev;
-} heap_block_t;
+#define MIN_ORDER 0U
+#define MAX_ORDER 19U /* (MIN_BLOCK_SIZE << 19) = 16 MB */
 
-#define BLOCK_HEADER_SIZE ((sizeof(heap_block_t) + HEAP_ALIGNMENT - 1U) & ~(HEAP_ALIGNMENT - 1U))
-#define BLOCK_MIN_SIZE    (HEAP_ALIGNMENT * 2U)
+typedef struct free_block {
+    struct free_block *next;
+} free_block_t;
 
-static heap_block_t *heap_head = NULL;
-static uintptr_t heap_region_end = KERNEL_HEAP_BASE;
+typedef struct alloc_header {
+    uint32_t magic;
+    uint32_t order;
+    uint32_t requested;
+} alloc_header_t;
 
-static size_t align_size(size_t size)
+#define HEADER_SIZE ((sizeof(alloc_header_t) + HEAP_ALIGNMENT - 1U) & ~(HEAP_ALIGNMENT - 1U))
+
+static free_block_t *free_lists[MAX_ORDER + 1];
+static uintptr_t heap_base = HEAP_BASE_ADDRESS;
+static uintptr_t heap_limit = HEAP_BASE_ADDRESS + HEAP_SIZE_BYTES;
+
+static size_t block_size_for_order(size_t order)
 {
-    if (size == 0U) {
-        return HEAP_ALIGNMENT;
+    return MIN_BLOCK_SIZE << order;
+}
+
+static size_t order_for_size(size_t size)
+{
+    size_t total = size + HEADER_SIZE;
+    if (total < MIN_BLOCK_SIZE) {
+        total = MIN_BLOCK_SIZE;
     }
-    return (size + HEAP_ALIGNMENT - 1U) & ~(HEAP_ALIGNMENT - 1U);
+
+    size_t order = MIN_ORDER;
+    size_t block = MIN_BLOCK_SIZE;
+    while (order < MAX_ORDER && block < total) {
+        order++;
+        block <<= 1U;
+    }
+
+    if (block < total) {
+        return MAX_ORDER + 1U;
+    }
+    return order;
 }
 
-static heap_block_t *payload_to_block(void *ptr)
+static void free_list_push(size_t order, uintptr_t addr)
 {
-    return (heap_block_t *)((uintptr_t)ptr - BLOCK_HEADER_SIZE);
+    free_block_t *block = (free_block_t *)addr;
+    block->next = free_lists[order];
+    free_lists[order] = block;
 }
 
-static void *block_to_payload(heap_block_t *block)
+static uintptr_t free_list_pop(size_t order)
 {
-    return (void *)((uintptr_t)block + BLOCK_HEADER_SIZE);
+    free_block_t *block = free_lists[order];
+    if (!block) {
+        return 0;
+    }
+    free_lists[order] = block->next;
+    return (uintptr_t)block;
 }
 
-static heap_block_t *get_tail(void)
+static bool free_list_remove(size_t order, uintptr_t addr)
 {
-    heap_block_t *current = heap_head;
-    heap_block_t *previous = NULL;
+    free_block_t *prev = NULL;
+    free_block_t *current = free_lists[order];
     while (current) {
-        previous = current;
+        if ((uintptr_t)current == addr) {
+            if (prev) {
+                prev->next = current->next;
+            } else {
+                free_lists[order] = current->next;
+            }
+            return true;
+        }
+        prev = current;
         current = current->next;
     }
-    return previous;
+    return false;
 }
 
-static void map_new_pages(uintptr_t start, size_t pages)
+static uintptr_t buddy_address(uintptr_t addr, size_t order)
 {
+    uintptr_t offset = addr - heap_base;
+    uintptr_t buddy_offset = offset ^ block_size_for_order(order);
+    return heap_base + buddy_offset;
+}
+
+static uintptr_t allocate_block(size_t order)
+{
+    size_t current = order;
+    uintptr_t block = 0;
+
+    while (current <= MAX_ORDER) {
+        block = free_list_pop(current);
+        if (block != 0U) {
+            break;
+        }
+        current++;
+    }
+
+    if (block == 0U) {
+        return 0;
+    }
+
+    while (current > order) {
+        current--;
+        uintptr_t buddy = block + block_size_for_order(current);
+        free_list_push(current, buddy);
+    }
+    return block;
+}
+
+static void coalesce_and_insert(uintptr_t addr, size_t order)
+{
+    while (order < MAX_ORDER) {
+        uintptr_t buddy = buddy_address(addr, order);
+        if (buddy < heap_base || buddy >= heap_limit) {
+            break;
+        }
+        if (!free_list_remove(order, buddy)) {
+            break;
+        }
+        if (buddy < addr) {
+            addr = buddy;
+        }
+        order++;
+    }
+    free_list_push(order, addr);
+}
+
+static void map_heap_pages(void)
+{
+    uint32_t *kernel_dir = paging_kernel_directory();
+    size_t pages = HEAP_SIZE_BYTES / PAGE_SIZE;
+    uintptr_t virt = heap_base;
+
     for (size_t i = 0; i < pages; ++i) {
         void *page = pmm_alloc_page();
         if (!page) {
             kernel_panic("Kernel heap out of physical memory", 0);
         }
-        paging_map_page(start + i * PAGE_SIZE, (uintptr_t)page,
+        paging_map_page(kernel_dir, virt, (uintptr_t)page,
                         PAGE_FLAG_PRESENT | PAGE_FLAG_RW);
+        memset((void *)virt, 0, PAGE_SIZE);
+        virt += PAGE_SIZE;
     }
-}
-
-static heap_block_t *append_region(size_t bytes)
-{
-    size_t aligned_bytes = (bytes + PAGE_SIZE - 1U) & ~(PAGE_SIZE - 1U);
-    size_t pages = aligned_bytes / PAGE_SIZE;
-    if (pages == 0U) {
-        pages = 1U;
-        aligned_bytes = PAGE_SIZE;
-    }
-
-    uintptr_t region_start = heap_region_end;
-    uintptr_t region_end = heap_region_end + aligned_bytes;
-
-    if (region_end > KERNEL_HEAP_LIMIT) {
-        kernel_panic("Kernel heap exceeded limit", 0);
-    }
-
-    map_new_pages(region_start, pages);
-    heap_region_end = region_end;
-
-    heap_block_t *block = (heap_block_t *)region_start;
-    block->size = aligned_bytes - BLOCK_HEADER_SIZE;
-    block->free = true;
-    block->next = NULL;
-    block->prev = NULL;
-
-    heap_block_t *tail = get_tail();
-    if (!tail) {
-        heap_head = block;
-    } else {
-        block->prev = tail;
-        tail->next = block;
-    }
-    return block;
-}
-
-static void split_block(heap_block_t *block, size_t size)
-{
-    if (block->size <= size + BLOCK_HEADER_SIZE + BLOCK_MIN_SIZE) {
-        return;
-    }
-
-    uintptr_t new_block_addr = (uintptr_t)block_to_payload(block) + size;
-    heap_block_t *new_block = (heap_block_t *)new_block_addr;
-    new_block->size = block->size - size - BLOCK_HEADER_SIZE;
-    new_block->free = true;
-    new_block->next = block->next;
-    new_block->prev = block;
-
-    if (new_block->next) {
-        new_block->next->prev = new_block;
-    }
-
-    block->size = size;
-    block->next = new_block;
-}
-
-static void coalesce(heap_block_t *block)
-{
-    if (block->next && block->next->free) {
-        heap_block_t *next = block->next;
-        block->size += BLOCK_HEADER_SIZE + next->size;
-        block->next = next->next;
-        if (block->next) {
-            block->next->prev = block;
-        }
-    }
-
-    if (block->prev && block->prev->free) {
-        heap_block_t *prev = block->prev;
-        prev->size += BLOCK_HEADER_SIZE + block->size;
-        prev->next = block->next;
-        if (block->next) {
-            block->next->prev = prev;
-        }
-        block = prev;
-    }
-}
-
-static heap_block_t *find_block(size_t size)
-{
-    heap_block_t *current = heap_head;
-    while (current) {
-        if (current->free && current->size >= size) {
-            return current;
-        }
-        current = current->next;
-    }
-    return NULL;
-}
-
-static heap_block_t *ensure_block(size_t size)
-{
-    heap_block_t *block = find_block(size);
-    if (block) {
-        return block;
-    }
-
-    size_t grow_bytes = size + BLOCK_HEADER_SIZE;
-    size_t min_bytes = HEAP_EXPAND_PAGES * PAGE_SIZE;
-    if (grow_bytes < min_bytes) {
-        grow_bytes = min_bytes;
-    }
-
-    block = append_region(grow_bytes);
-    if (!block) {
-        kernel_panic("Unable to expand kernel heap", 0);
-    }
-    return block;
 }
 
 void heap_init(void)
 {
-    heap_head = NULL;
-    heap_region_end = KERNEL_HEAP_BASE;
-    append_region(HEAP_INITIAL_PAGES * PAGE_SIZE);
-    console_printf("Heap: base=0x%x limit=0x%x\n",
-                   KERNEL_HEAP_BASE, KERNEL_HEAP_LIMIT);
+    memset(free_lists, 0, sizeof(free_lists));
+    map_heap_pages();
+    free_list_push(MAX_ORDER, heap_base);
+    console_printf("Heap: base=0x%x limit=0x%x (buddy allocator)\n",
+                   (uint32_t)heap_base, (uint32_t)heap_limit);
 }
 
 void *kmalloc(size_t size)
 {
-    size_t aligned = align_size(size);
-    heap_block_t *block = ensure_block(aligned);
-    split_block(block, aligned);
-    block->free = false;
-    return block_to_payload(block);
+    if (size == 0U) {
+        size = HEAP_ALIGNMENT;
+    }
+
+    size = (size + HEAP_ALIGNMENT - 1U) & ~(HEAP_ALIGNMENT - 1U);
+    size_t order = order_for_size(size);
+    if (order > MAX_ORDER) {
+        return NULL;
+    }
+
+    uintptr_t block = allocate_block(order);
+    if (block == 0U) {
+        return NULL;
+    }
+
+    alloc_header_t *header = (alloc_header_t *)block;
+    header->magic = HEAP_MAGIC;
+    header->order = (uint32_t)order;
+    header->requested = (uint32_t)size;
+
+    return (void *)(block + HEADER_SIZE);
 }
 
 void kfree(void *ptr)
@@ -202,9 +201,20 @@ void kfree(void *ptr)
         return;
     }
 
-    heap_block_t *block = payload_to_block(ptr);
-    block->free = true;
-    coalesce(block);
+    uintptr_t addr = (uintptr_t)ptr;
+    if (addr < heap_base + HEADER_SIZE || addr >= heap_limit) {
+        kernel_panic("kfree outside heap", (uint32_t)addr);
+    }
+
+    alloc_header_t *header = (alloc_header_t *)(addr - HEADER_SIZE);
+    if (header->magic != HEAP_MAGIC) {
+        kernel_panic("kfree detected corrupted header", header->magic);
+    }
+
+    size_t order = header->order;
+    header->magic = 0;
+    uintptr_t block_addr = (uintptr_t)header;
+    coalesce_and_insert(block_addr, order);
 }
 
 void *kcalloc(size_t count, size_t size)

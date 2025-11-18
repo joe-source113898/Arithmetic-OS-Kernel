@@ -11,6 +11,7 @@
 #include <kernel/panic.h>
 #include <kernel/memory.h>
 #include <kernel/heap.h>
+#include <kernel/vmm.h>
 
 void kernel_main(multiboot_info_t *multiboot_info)
 {
@@ -22,6 +23,7 @@ void kernel_main(multiboot_info_t *multiboot_info)
     memory_init(multiboot_info);
     paging_init();
     heap_init();
+    vmm_init();
     gdt_init();
     interrupts_init();
     scheduler_init();
